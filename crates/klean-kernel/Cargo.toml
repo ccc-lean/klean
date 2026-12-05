@@ -1,0 +1,11 @@
+[package]
+name = "klean-kernel"
+version = "0.1.0"
+edition = "2021"
+description = "klean 可信核心：只有这里的程式碼决定证明是否成立"
+
+[dependencies]
+# 核心刻意不依赖任何外部 crate，减少需要信任的程式码量
+
+[lints.rust]
+unsafe_code = "forbid"
