@@ -1,6 +1,7 @@
 //! 弱头正规化（WHNF）：β、δ、ι。
 
 use crate::env::{Declaration, Env, RecRule};
+use std::rc::Rc;
 use crate::level::Level;
 use crate::term::{instantiate, mk_app, spine, Term};
 
@@ -54,6 +55,40 @@ fn step(env: &Env, t: &Term) -> Option<Term> {
             Some(Declaration::Definition { value, .. }) => Some(value.instantiate_levels(levels)),
             _ => None,
         },
+        // 投影的 ι：s.field_i (mk a_0 .. a_{n-1}) → a_i
+        Term::Proj(sname, idx, e) => {
+            let e_w = whnf(env, e);
+            let (head, args) = spine(&e_w);
+            let mut reduced = None;
+            if let Term::Const(cname, _) = &head {
+                if let Some(Declaration::Constructor {
+                    induct,
+                    num_params,
+                    num_fields,
+                    ..
+                }) = env.get(cname)
+                {
+                    if &**induct == &**sname {
+                        let nf = *num_fields as usize;
+                        let np = *num_params as usize;
+                        // 结构没有索引，完整应用是 params + fields
+                        if args.len() == np + nf && (*idx as usize) < nf {
+                            reduced = Some(args[args.len() - nf + *idx as usize].clone());
+                        }
+                    }
+                }
+            }
+            match reduced {
+                Some(r) => Some(r),
+                None => {
+                    if e_w != **e {
+                        Some(Term::Proj(sname.clone(), *idx, Rc::new(e_w)))
+                    } else {
+                        None
+                    }
+                }
+            }
+        }
         _ => None,
     }
 }

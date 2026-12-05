@@ -1,10 +1,10 @@
 //! 类型推导与检查。这是可信核心的主体。
 //! 上下文 ctx 的第 k 项是索引 k 绑定变量的类型（de Bruijn，最近的绑定在末尾）。
 
-use crate::defeq::defeq;
-use crate::env::Env;
+use crate::defeq::defeq_ctx;
+use crate::env::{Declaration, Env};
 use crate::level::Level;
-use crate::term::{instantiate, lift, Term};
+use crate::term::{instantiate, lift, open_pis, subst_fvar, Term};
 use crate::whnf::whnf;
 use std::rc::Rc;
 
@@ -82,7 +82,7 @@ pub fn infer(env: &Env, ctx: &[Term], t: &Term) -> Result<Term, KernelError> {
             match whnf(env, &fty) {
                 Term::Pi(_, dom, cod) => {
                     let aty = infer(env, ctx, a)?;
-                    if !defeq(env, &aty, &dom) {
+                    if !defeq_ctx(env, ctx, &aty, &dom) {
                         return Err(KernelError::TypeMismatch {
                             expected: (*dom).clone(),
                             got: aty,
@@ -93,6 +93,85 @@ pub fn infer(env: &Env, ctx: &[Term], t: &Term) -> Result<Term, KernelError> {
                 other => Err(KernelError::NotAPi(other)),
             }
         }
+        // s.field_i e : 字段 i 的型別。作用對象的型別必須是結構 s 的完整應用。
+        Term::Proj(sname, idx, e) => {
+            let ety = infer(env, ctx, e)?;
+            let ety = whnf(env, &ety);
+            let (head, args) = crate::term::spine(&ety);
+            let levels = match &head {
+                Term::Const(n, ls) if &**n == &**sname => ls.clone(),
+                _ => {
+                    return Err(KernelError::InvalidInductive(format!(
+                        "投影的作用對象不是結構 `{sname}` 的值"
+                    )))
+                }
+            };
+            let (ctor, num_indices) = match env.get(sname) {
+                Some(Declaration::Inductive { ctors, num_indices, .. }) => {
+                    (ctors[0].to_string(), *num_indices)
+                }
+                _ => {
+                    return Err(KernelError::InvalidInductive(format!(
+                        "`{sname}` 不是歸納類型"
+                    )))
+                }
+            };
+            if num_indices != 0 {
+                return Err(KernelError::InvalidInductive(format!(
+                    "`{sname}` 帶索引，不能投影"
+                )));
+            }
+            let (cty, num_fields) = match env.get(&ctor) {
+                Some(Declaration::Constructor { ty, num_fields, .. }) => {
+                    (ty.instantiate_levels(&levels), *num_fields as usize)
+                }
+                _ => {
+                    return Err(KernelError::InvalidInductive(format!(
+                        "內部錯誤：`{}` 缺失",
+                        &ctor
+                    )))
+                }
+            };
+            if args.len() != infer_num_params(env, sname) as usize {
+                return Err(KernelError::InvalidInductive(format!(
+                    "投影的作用對象型別參數不完整"
+                )));
+            }
+            if *idx as usize >= num_fields {
+                return Err(KernelError::InvalidInductive(format!(
+                    "`{sname}` 沒有第 {} 個字段",
+                    idx
+                )));
+            }
+            let mut fresh: u32 = 0;
+            let (all, _result) = open_pis(&cty, &mut fresh);
+            let np = infer_num_params(env, sname) as usize;
+            if all.len() < np {
+                return Err(KernelError::InvalidInductive(format!(
+                    "內部錯誤：`{}` 的構造子綁定不足",
+                    &ctor
+                )));
+            }
+            let pbind = &all[..np];
+            let fbind = &all[np..];
+            // 字段型別：把參數 fvar 代成實際參數，之前的字段 fvar 代成對 e 的投影
+            let mut fty = fbind[*idx as usize].2.clone();
+            for (j, fb) in fbind.iter().enumerate().take(*idx as usize) {
+                fty = subst_fvar(&fty, fb.0, &Term::proj(sname, j as u32, (**e).clone()));
+            }
+            for (k, pb) in pbind.iter().enumerate() {
+                fty = subst_fvar(&fty, pb.0, &args[k]);
+            }
+            Ok(fty)
+        }
+    }
+}
+
+/// 結構的參數個數（供投影推導使用）。
+fn infer_num_params(env: &Env, sname: &str) -> u32 {
+    match env.get(sname) {
+        Some(Declaration::Inductive { num_params, .. }) => *num_params,
+        _ => 0,
     }
 }
 
@@ -108,7 +187,7 @@ pub fn ensure_sort(env: &Env, ctx: &[Term], t: &Term) -> Result<Level, KernelErr
 /// 检查 ctx ⊢ t : expected。
 pub fn check(env: &Env, ctx: &[Term], t: &Term, expected: &Term) -> Result<(), KernelError> {
     let got = infer(env, ctx, t)?;
-    if defeq(env, &got, expected) {
+    if defeq_ctx(env, ctx, &got, expected) {
         Ok(())
     } else {
         Err(KernelError::TypeMismatch {

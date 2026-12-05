@@ -2,7 +2,7 @@
 
 用 Rust 实现的可证明数学系统（predicative，独立于 Lean）。
 
-## 目前状态：嵌套归纳类型（M4）、表层语法（M5）、标准公理（M6）、商类型（M7）、隐式参数与 metavariable（M8）已实现
+## 目前状态：…、商类型（M7）、隐式参数与 metavariable（M8）、结构与结构 η（M9）已实现
 
 `klean-elab`（不可信，依赖可信核心）：
 
@@ -10,16 +10,18 @@
 - `elab.rs`：名称解析、de Bruijn 转换、宇宙参数编号，最后经 `Env` 的公开介面加入
 - `elab.rs`：隐式参数自动插入与求解（metavariable + 简单合一），`@` 关闭隐式，
   `_` 从期望型别求解，无法求解时报错而不是 panic
+- `elab.rs`：`structure` 语法，自动生成 `Name.mk`（结构参数为隐式）与投影定义
 - 解析器与 elaborator **不被** `klean-kernel` 依赖；它们只能产生会被核心重新检查的宣告
 
 `klean-kernel`（可信核心，无 unsafe、无外部依赖）：
 
 - `level.rs`：宇宙层级，精确的 `≤` 判定，宇宙参数代入
-- `term.rs`：de Bruijn 索引的项，代换、上移、telescope 构造
+- `term.rs`：de Bruijn 索引的项，代换、上移、telescope 构造、结构投影 `Proj`
 - `env.rs`：全局环境。声明只能经检查后加入；公理只能由白名单批准的陈述实例化；记录每个声明的公理依赖
 - `whnf.rs`：弱头正规化，β、δ、ι
 - `infer.rs`：类型推导与检查
-- `defeq.rs`：定义等值，结构比较、两侧 WHNF、η（函数）
+- `defeq.rs`：定义等值，结构比较、两侧 WHNF、η（函数）、结构 η（单构造子、无索引）
+- `term.rs`：de Bruijn 索引的项，代换、上移、telescope 构造、结构投影 `Proj`
 - `inductive.rs`：归纳类型族（互递归与嵌套）。检查构造子，生成 recursor 与 ι 规则
 
 ## 归纳类型
@@ -119,6 +121,15 @@ def id {A : Sort u} (x : A) : A := x
 
 def one : Nat := Nat.succ (id Nat.zero)
 
+-- M9：结构与投影、结构 η
+structure Point : Sort 0 where
+  x : Nat ;
+  y : Nat ;
+
+def origin : Point := Point.mk Nat.zero Nat.zero
+
+def ox : Nat := Point.x origin
+
 inductive Tree : Sort 1 where
   | node : List Tree -> Tree
 
@@ -209,7 +220,6 @@ de Bruijn 转换与族生成。
 - `Quot` 的 ι 计算规则（M7 只提供无计算的白名单公理）
 - 宇宙层级的推断（省略 `.{...}` 时仍用启发式预设，未由合一决定）
 - token 位置（span）与行列 diagnostic；基本 coercion
-- 结构（structure）的 η 规则（目前只有函数 η）
 - 归纳类型的 Σ 类型等内建结构（它们目前也走同一套通用机制，尚未实例化）
 
 ## 测试
@@ -221,16 +231,17 @@ cargo test
 - `m1_basic.rs`：归约、代换、上移、宇宙比较（12）
 - `m1_typing.rs`：类型推导、id 证明、负面测试（18）
 - `m2_inductive.rs`：归纳类型、ι、η、0 + n = n、拒绝负性与宇宙溢出（21）
-- `m3_differential.rs`：与 Lean 4.14.0 的 recursor 逐项比对（1）
+- `m3_differential.rs`：与 Lean 的 recursor 逐项比对（含结构，1）
 - `axioms.rs`：公理白名单、陈述一致性、依赖追踪（13）
 - `m4_nested.rs`：嵌套与互递归的计算（ι）与拒绝条件（10）
 - `surface.rs`（`klean-elab`）：表层语法的解析、计算、证明、拒绝与语法边界（19）
+- `structure.rs`（`klean-elab`）：结构、投影、结构 η 与拒绝条件（12）
 - `implicit.rs`（`klean-elab`）：隐式参数、`_`、`@`、`let` 的求解与拒绝（16）
-- `surface_differential.rs`（`klean-elab`）：用表层语法（含隐式参数）重建环境并与 Lean 黄金档比对（1）
+- `surface_differential.rs`（`klean-elab`）：用表层语法（含隐式参数与结构）重建环境并与 Lean 黄金档比对（1）
 - `axioms.rs`（`klean-std`）：标准公理白名单、错误陈述、表层重宣告与依赖追踪（7）
 - `quot.rs`（`klean-std`）：`Quot` 白名单、精确依赖、层级元数、端到端使用与「无 ι」检查（7）
 
-共 125 个测试，另含 1 个 doctest（`cargo test` 全部通过）。
+共 150 个测试，另含 1 个 doctest（`cargo test` 全部通过）。
 
 变异测试：关闭正性检查、关闭 ι、关闭 η、恢复旧的宇宙顺序、删除归纳假设、
 去掉批准检查、去掉陈述一致性检查、去掉依赖传播、关闭嵌套发现、归纳假设指向错误的成员、

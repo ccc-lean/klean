@@ -46,6 +46,7 @@ fn ser(t: &Term) -> String {
         Term::Pi(_, a, b) => format!("(Π {} {})", ser(a), ser(b)),
         Term::Lam(_, a, b) => format!("(λ {} {})", ser(a), ser(b)),
         Term::App(f, a) => format!("({} {})", ser(f), ser(a)),
+        Term::Proj(..) => panic!("差分測試的 recursor 中不應出現投影"),
     }
 }
 
@@ -104,9 +105,17 @@ mutual
   inductive Odd : Sort 1 where
     | succ : Even -> Odd
 end
+
+structure Point : Sort 1 where
+  x : Nat ;
+  y : Nat ;
+
+structure Pair (α : Type u) (β : Type u) : Type u where
+  fst : α ;
+  snd : β ;
 "#;
 
-const DUMP_ORDER: [&str; 11] = [
+const DUMP_ORDER: [&str; 13] = [
     "Nat.rec",
     "Bool.rec",
     "Eq.rec",
@@ -118,6 +127,8 @@ const DUMP_ORDER: [&str; 11] = [
     "Even.rec",
     "Odd.rec",
     "FT.rec",
+    "Point.rec",
+    "Pair.rec",
 ];
 
 #[test]

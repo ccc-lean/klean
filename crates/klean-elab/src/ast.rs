@@ -50,6 +50,8 @@ pub enum Item {
     Inductive(IndDecl),
     /// `mutual ... end` 中的一组归纳类型。
     Mutual(Vec<IndDecl>),
+    /// `structure Name params : Sort where field : Type; ...`
+    Structure(StructDecl),
     Def(DefDecl),
     Axiom(AxiomDecl),
 }
@@ -69,6 +71,16 @@ pub struct CtorDecl {
     /// 不带前缀的构造子名，例如 `zero`（实际常数名为 `Nat.zero`）
     pub name: String,
     pub ty: SExpr,
+}
+
+/// 结构宣告：欄位會合成單一建構子 `Name.mk`，並自動產生投影。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StructDecl {
+    pub name: String,
+    pub params: Vec<Binder>,
+    /// 冒号之后的部分：末端必须是 `Sort`/`Type`/`Prop`
+    pub result: SExpr,
+    pub fields: Vec<Binder>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

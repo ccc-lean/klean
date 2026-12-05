@@ -71,6 +71,7 @@ fn ser(t: &Term, k: u32) -> String {
         Term::Pi(_, a, b) => format!("(Π {} {})", ser(a, k), ser(b, k)),
         Term::Lam(_, a, b) => format!("(λ {} {})", ser(a, k), ser(b, k)),
         Term::App(f, a) => format!("({} {})", ser(f, k), ser(a, k)),
+        Term::Proj(..) => panic!("差分测试的 recursor 中不应出现投影"),
     }
 }
 
@@ -255,11 +256,42 @@ fn lean_mirror_env() -> Env {
     )
     .unwrap();
 
+    // M9：结构（单构造子、无索引）——Point : Type、Pair.{u} : Type u
+    env.add_inductive(
+        "Point",
+        sort_n(1),
+        0,
+        0,
+        vec![(
+            "Point.mk",
+            Term::pi("x", nat(), Term::pi("y", nat(), c("Point"))),
+        )],
+    )
+    .unwrap();
+    let type_u = Term::sort(Level::succ(p(0)));
+    let pair_ty = Term::pi(
+        "α",
+        type_u.clone(),
+        Term::pi("β", type_u.clone(), Term::sort(Level::succ(p(0)))),
+    );
+    // 上下文：α, β, fst, snd
+    let pair_mk = Term::pi(
+        "α",
+        type_u.clone(),
+        Term::pi(
+            "β",
+            type_u.clone(),
+            Term::pi("fst", v(1), Term::pi("snd", v(1), app(cl("Pair", vec![p(0)]), vec![v(3), v(2)]))),
+        ),
+    );
+    env.add_inductive("Pair", pair_ty, 1, 2, vec![("Pair.mk", pair_mk)])
+        .unwrap();
+
     env
 }
 
 /// 与 Dump.lean 中 #eval 的顺序一致。
-const DUMP_ORDER: [&str; 11] = [
+const DUMP_ORDER: [&str; 13] = [
     "Nat.rec",
     "Bool.rec",
     "Eq.rec",
@@ -271,10 +303,12 @@ const DUMP_ORDER: [&str; 11] = [
     "Even.rec",
     "Odd.rec",
     "FT.rec",
+    "Point.rec",
+    "Pair.rec",
 ];
 
 #[test]
-fn recursors_match_lean_4_14_0() {
+fn recursors_match_lean() {
     let env = lean_mirror_env();
     // 生成的 recursor 必须能推导类型（比对前先确认它是良型的）
     for r in DUMP_ORDER {

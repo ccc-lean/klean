@@ -13,6 +13,15 @@ inductive Vec (α : Type u) : Nat → Type u where
 inductive FT : Type where
   | node : (Nat → FT) → FT
 
+/-- M9：结构（单构造子、无索引） -/
+structure Point : Type where
+  x : Nat
+  y : Nat
+
+structure Pair (α : Type u) (β : Type u) : Type u where
+  fst : α
+  snd : β
+
 /-- 嵌套：递归出现在 List 的参数中 -/
 inductive Tree : Type where
   | node : List Tree → Tree
@@ -55,7 +64,7 @@ def dumpRec (n : Name) : CoreM Unit := do
   let some (.inductInfo iv) := env.find? n.getPrefix | throwError s!"找不到归纳类型：{n.getPrefix}"
   let motive? := r.levelParams.find? (fun p => !(iv.levelParams.contains p))
   let tag : Name → String := fun p =>
-    if some p == motive? then "M" else s!"P{iv.levelParams.indexOf p}"
+    if some p == motive? then "M" else s!"P{iv.levelParams.idxOf p}"
   IO.println s!"REC {n}"
   IO.println s!"params {r.numParams} indices {r.numIndices} motives {r.numMotives} minors {r.numMinors}"
   IO.println s!"type {serE tag r.type}"
@@ -73,3 +82,5 @@ def dumpRec (n : Name) : CoreM Unit := do
 #eval dumpRec `Even.rec
 #eval dumpRec `Odd.rec
 #eval dumpRec `FT.rec
+#eval dumpRec `Point.rec
+#eval dumpRec `Pair.rec

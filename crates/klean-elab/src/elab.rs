@@ -12,11 +12,14 @@
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
+use klean_kernel::env::Declaration;
 use klean_kernel::env::Env;
 use klean_kernel::inductive::IndSpec;
 use klean_kernel::infer::infer as kernel_infer;
 use klean_kernel::level::Level;
-use klean_kernel::term::{instantiate, lift, mk_app, Name, Term};
+use klean_kernel::term::{
+    instantiate, lam_telescope, lift, mk_app, open_pis, pi_telescope, subst_fvar, Name, Term,
+};
 use klean_kernel::whnf::whnf;
 
 use crate::ast::*;
@@ -82,6 +85,7 @@ impl Elaborator {
             }
             Item::Inductive(d) => self.group(env, vec![d]),
             Item::Mutual(ds) => self.group(env, ds),
+            Item::Structure(sd) => self.structure(env, &sd),
             Item::Def(d) => self.definition(env, &d),
             Item::Axiom(a) => self.axiom(env, &a),
         }
@@ -154,6 +158,104 @@ impl Elaborator {
 
     fn record_implicits(&mut self, name: &str, flags: Vec<bool>) {
         self.implicits.insert(name.to_string(), flags);
+    }
+
+    // ---------- 結構 ----------
+
+    /// `structure`：合成單一建構子 `Name.mk` 的歸納類型，再用核心的
+    /// 投影項（`Proj`）為每個欄位加入投影定義。
+    fn structure(&mut self, env: &mut Env, sd: &StructDecl) -> Result<(), ElabError> {
+        // 欄位名稱不得重複
+        let mut seen = HashSet::new();
+        for f in &sd.fields {
+            let Some(n) = &f.name else {
+                return Err(elab("結構欄位必須有名稱".to_string()));
+            };
+            if !seen.insert(n.clone()) {
+                return Err(elab(format!("重複的欄位 `{n}`")));
+            }
+        }
+        // 建構子型別：Π fields, Name params（參數必須有名稱才能被引用）
+        let mut param_idents = Vec::new();
+        for p in &sd.params {
+            match &p.name {
+                Some(n) => param_idents.push(SExpr::Ident(n.clone(), None)),
+                None => return Err(elab("結構的參數必須有名稱".to_string())),
+            }
+        }
+        let head = SExpr::App(Box::new(SExpr::Ident(sd.name.clone(), None)), param_idents);
+        // 參數由 elab_ind 統一包成 Π；mk 只帶欄位
+        let mk_ty = SExpr::Pi(sd.fields.clone(), Box::new(head));
+        let ind = IndDecl {
+            name: sd.name.clone(),
+            params: sd.params.clone(),
+            result: sd.result.clone(),
+            ctors: vec![CtorDecl {
+                name: "mk".to_string(),
+                ty: mk_ty,
+            }],
+        };
+        self.group(env, vec![ind])?;
+        // 建構子的參數是隱式的（Lean 同款）：Pair.mk {α β} (fst : α) (snd : β)
+        let mut mk_flags = vec![true; sd.params.len()];
+        mk_flags.extend(sd.fields.iter().map(|f| f.implicit));
+        self.record_implicits(&format!("{}.mk", sd.name), mk_flags);
+        self.add_projections(env, &sd.name)?;
+        Ok(())
+    }
+
+    /// 由構造子型別推導欄位望遠鏡，為每個欄位加入投影定義：
+    /// `Name.field_j {params} (self : Name params) : T_j := Proj(Name, j, self)`
+    /// 其中 T_j 中較早的欄位以對 `self` 的投影代入。
+    fn add_projections(&mut self, env: &mut Env, sname: &str) -> Result<(), ElabError> {
+        let (cty, num_levels, num_params) = match env.get(sname) {
+            Some(Declaration::Inductive {
+                ctors,
+                num_levels,
+                num_params,
+                ..
+            }) => {
+                let cname = ctors[0].to_string();
+                let cty = match env.get(&cname) {
+                    Some(Declaration::Constructor { ty, .. }) => ty.clone(),
+                    _ => return Err(elab(format!("內部錯誤：`{cname}` 缺失"))),
+                };
+                (cty, *num_levels, *num_params as usize)
+            }
+            _ => return Err(elab(format!("內部錯誤：`{sname}` 不是歸納類型"))),
+        };
+        let mut fresh: u32 = 0;
+        let (all, result) = open_pis(&cty, &mut fresh);
+        if all.len() < num_params {
+            return Err(elab("內部錯誤：結構構造子綁定不足".to_string()));
+        }
+        let pbind = &all[..num_params];
+        let fbind = &all[num_params..];
+        for (j, fb) in fbind.iter().enumerate() {
+            let pid = fresh;
+            fresh += 1;
+            // self 的型別：結構應用到參數
+            let self_ty = result.clone();
+            // 欄位型別：較早的欄位代成對 self 的投影
+            let mut body = fb.2.clone();
+            for (k, prev) in fbind.iter().enumerate().take(j) {
+                body = subst_fvar(&body, prev.0, &Term::proj(sname, k as u32, Term::FVar(pid)));
+            }
+            let mut binders: Vec<(u32, Name, Term)> = pbind
+                .iter()
+                .map(|(id, n, t)| (*id, n.clone(), t.clone()))
+                .collect();
+            binders.push((pid, Rc::from("self"), self_ty));
+            let ty = pi_telescope(&binders, &body);
+            let val = lam_telescope(&binders, &Term::proj(sname, j as u32, Term::FVar(pid)));
+            let pname = format!("{sname}.{}", fb.1);
+            env.add_definition(&pname, ty, val, num_levels)?;
+            // 隱式旗標：結構參數隱式，self 顯式
+            let mut flags = vec![true; num_params];
+            flags.push(false);
+            self.record_implicits(&pname, flags);
+        }
+        Ok(())
     }
 
     // ---------- 定義 ----------
@@ -491,6 +593,7 @@ impl MetaStore {
                 self.occurs(id, a, seen) || self.occurs(id, b, seen)
             }
             Term::App(f, a) => self.occurs(id, f, seen) || self.occurs(id, a, seen),
+            Term::Proj(_, _, e) => self.occurs(id, e, seen),
         }
     }
 
@@ -502,6 +605,7 @@ impl MetaStore {
                 Self::contains_var(a) || Self::contains_var(b)
             }
             Term::App(f, a) => Self::contains_var(f) || Self::contains_var(a),
+            Term::Proj(_, _, e) => Self::contains_var(e),
         }
     }
 
@@ -525,9 +629,19 @@ impl MetaStore {
         Ok(())
     }
 
-    fn unify(&mut self, env: &Env, a: &Term, b: &Term, depth: u32) -> Result<(), ElabError> {
+    fn unify(
+        &mut self,
+        env: &Env,
+        ctx: &[Term],
+        a: &Term,
+        b: &Term,
+        depth: u32,
+    ) -> Result<(), ElabError> {
         let a = self.force_top(a, depth)?;
         let b = self.force_top(b, depth)?;
+        // 已解開的 metavariable 先代換掉，kernel 的 whnf 才能繼續 β/δ。
+        let a = self.zonk(&a, depth)?;
+        let b = self.zonk(&b, depth)?;
         let a = whnf(env, &a);
         let b = whnf(env, &b);
 
@@ -548,12 +662,14 @@ impl MetaStore {
             }
             (Term::Pi(_, d1, c1), Term::Pi(_, d2, c2))
             | (Term::Lam(_, d1, c1), Term::Lam(_, d2, c2)) => {
-                self.unify(env, d1, d2, depth)?;
-                self.unify(env, c1, c2, depth + 1)
+                self.unify(env, ctx, d1, d2, depth)?;
+                let mut ext = ctx.to_vec();
+                ext.push((**d1).clone());
+                self.unify(env, &ext, c1, c2, depth + 1)
             }
             (Term::App(f1, x1), Term::App(f2, x2)) => {
-                self.unify(env, f1, f2, depth)?;
-                self.unify(env, x1, x2, depth)
+                self.unify(env, ctx, f1, f2, depth)?;
+                self.unify(env, ctx, x1, x2, depth)
             }
             (Term::Const(n1, l1), Term::Const(n2, l2)) => {
                 let same_levels = l1.len() == l2.len()
@@ -568,7 +684,21 @@ impl MetaStore {
                 }
             }
             (Term::Var(i), Term::Var(j)) if i == j => Ok(()),
-            _ => Err(elab(format!("型別不一致：{a:?} 與 {b:?}"))),
+            (Term::Proj(s1, i1, e1), Term::Proj(s2, i2, e2)) => {
+                if s1 == s2 && i1 == i2 {
+                    self.unify(env, ctx, e1, e2, depth)
+                } else {
+                    Err(elab(format!("型別不一致：{a:?} 與 {b:?}")))
+                }
+            }
+            _ => {
+                // 結構 η 等核心的定義等值規則交給可信核心判斷
+                if klean_kernel::defeq::defeq_ctx(env, ctx, &a, &b) {
+                    Ok(())
+                } else {
+                    Err(elab(format!("型別不一致：{a:?} 與 {b:?}")))
+                }
+            }
         }
     }
 
@@ -600,6 +730,7 @@ impl MetaStore {
                 Rc::new(self.zonk(b, depth + 1)?),
             )),
             Term::App(f, a) => Ok(Term::app(self.zonk(f, depth)?, self.zonk(a, depth)?)),
+            Term::Proj(n, i, e) => Ok(Term::Proj(n.clone(), *i, Rc::new(self.zonk(e, depth)?))),
             _ => Ok(t.clone()),
         }
     }
@@ -621,6 +752,7 @@ impl MetaStore {
                 self.ensure_no_metas(f)?;
                 self.ensure_no_metas(a)
             }
+            Term::Proj(_, _, e) => self.ensure_no_metas(e),
             _ => Ok(()),
         }
     }
@@ -739,12 +871,21 @@ impl<'a> Elab2<'a> {
             SExpr::App(f, args) => self.elab_app(f, args, scope, explicit_only, None),
             SExpr::Pi(bs, body) => {
                 let ctx_before = scope.ctx_types();
+                let depth = scope.len() as u32;
                 let mut inner = scope.clone();
                 let doms = self.binders2(bs, &mut inner)?;
                 let (body_t, _) = self.infer_ex(body, &mut inner, false)?;
                 let pi = build_pi(doms, body_t);
-                let ty = kernel_infer(self.env, &ctx_before, &pi)?;
-                Ok((pi, ty))
+                // 先把已解開的 metavariable 換成解，核心才能推導。
+                // 仍有未解的 metavariable 時，最終會被 ensure_no_metas 拒絕，
+                // 這裡先不交給核心（核心不認得 ?mN）。
+                let pi_z = self.metas.zonk(&pi, depth)?;
+                if meta_id_first(&pi_z).is_none() {
+                    let ty = kernel_infer(self.env, &ctx_before, &pi_z)?;
+                    Ok((pi, ty))
+                } else {
+                    Ok((pi, self.fresh_meta(depth, None)))
+                }
             }
             SExpr::Lam(bs, body) => {
                 let mut inner = scope.clone();
@@ -843,7 +984,8 @@ impl<'a> Elab2<'a> {
         }
 
         if let Some(e) = expected {
-            self.metas.unify(self.env, &ty, e, base_depth)?;
+            let ctx = scope.ctx_types();
+            self.metas.unify(self.env, &ctx, &ty, e, base_depth)?;
         }
         Ok((term, ty))
     }
@@ -873,14 +1015,16 @@ impl<'a> Elab2<'a> {
                 }
                 _ => {
                     let (t, ty) = self.infer_ex(inner, scope, true)?;
-                    self.metas.unify(self.env, &ty, expected, depth)?;
+                    let ctx = scope.ctx_types();
+                    self.metas.unify(self.env, &ctx, &ty, expected, depth)?;
                     Ok(t)
                 }
             },
             SExpr::Ident(name, _) => {
                 if scope.resolve(name).is_some() {
                     let (t, ty) = self.infer_ex(e, scope, false)?;
-                    self.metas.unify(self.env, &ty, expected, depth)?;
+                    let ctx = scope.ctx_types();
+                    self.metas.unify(self.env, &ctx, &ty, expected, depth)?;
                     Ok(t)
                 } else {
                     let (t, _) = self.elab_app(e, &[], scope, false, Some(expected))?;
@@ -898,7 +1042,8 @@ impl<'a> Elab2<'a> {
             }
             _ => {
                 let (t, ty) = self.infer_ex(e, scope, false)?;
-                self.metas.unify(self.env, &ty, expected, depth)?;
+                let ctx = scope.ctx_types();
+                self.metas.unify(self.env, &ctx, &ty, expected, depth)?;
                 Ok(t)
             }
         }
@@ -1010,6 +1155,34 @@ fn collect_level(l: &SLevel, out: &mut Vec<String>) {
         }
         SLevel::Param(n) => out.push(n.clone()),
     }
+}
+
+/// 項中是否還有 metavariable（未解開）。
+fn meta_id_first(t: &Term) -> Option<()> {
+    let mut found = None;
+    fn go(t: &Term, found: &mut Option<()>) {
+        if found.is_some() {
+            return;
+        }
+        if meta_id(t).is_some() {
+            *found = Some(());
+            return;
+        }
+        match t {
+            Term::Pi(_, a, b) | Term::Lam(_, a, b) => {
+                go(a, found);
+                go(b, found);
+            }
+            Term::App(f, a) => {
+                go(f, found);
+                go(a, found);
+            }
+            Term::Proj(_, _, e) => go(e, found),
+            _ => {}
+        }
+    }
+    go(t, &mut found);
+    found
 }
 
 fn elab(msg: String) -> ElabError {

@@ -215,6 +215,7 @@ fn collect_axioms(t: &Term, env: &Env, out: &mut BTreeSet<Name>) {
             collect_axioms(a, env, out);
             collect_axioms(b, env, out);
         }
+        Term::Proj(_, _, e) => collect_axioms(e, env, out),
         Term::App(f, a) => {
             collect_axioms(f, env, out);
             collect_axioms(a, env, out);

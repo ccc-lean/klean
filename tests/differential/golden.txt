@@ -48,3 +48,11 @@ REC FT.rec
 params 0 indices 0 motives 1 minors 1
 type (Π (Π (FT) (Sort M)) (Π (Π (Π (Nat) (FT)) (Π (Π (Nat) (#2 (#1 #0))) (#2 ((FT.node) #1)))) (Π (FT) (#2 #0))))
 rule FT.node 1 (λ (Π (FT) (Sort M)) (λ (Π (Π (Nat) (FT)) (Π (Π (Nat) (#2 (#1 #0))) (#2 ((FT.node) #1)))) (λ (Π (Nat) (FT)) ((#1 #0) (λ (Nat) ((((FT.rec M) #3) #2) (#1 #0)))))))
+REC Point.rec
+params 0 indices 0 motives 1 minors 1
+type (Π (Π (Point) (Sort M)) (Π (Π (Nat) (Π (Nat) (#2 (((Point.mk) #1) #0)))) (Π (Point) (#2 #0))))
+rule Point.mk 2 (λ (Π (Point) (Sort M)) (λ (Π (Nat) (Π (Nat) (#2 (((Point.mk) #1) #0)))) (λ (Nat) (λ (Nat) ((#2 #1) #0)))))
+REC Pair.rec
+params 2 indices 0 motives 1 minors 1
+type (Π (Sort (S P0)) (Π (Sort (S P0)) (Π (Π (((Pair P0) #1) #0) (Sort M)) (Π (Π #2 (Π #2 (#2 (((((Pair.mk P0) #4) #3) #1) #0)))) (Π (((Pair P0) #3) #2) (#2 #0))))))
+rule Pair.mk 2 (λ (Sort (S P0)) (λ (Sort (S P0)) (λ (Π (((Pair P0) #1) #0) (Sort M)) (λ (Π #2 (Π #2 (#2 (((((Pair.mk P0) #4) #3) #1) #0)))) (λ #3 (λ #3 ((#2 #1) #0)))))))

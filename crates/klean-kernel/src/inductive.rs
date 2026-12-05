@@ -146,6 +146,7 @@ fn mentions(t: &Term, members: &[Member], mains: &[Name]) -> bool {
             mentions(a, members, mains) || mentions(b, members, mains)
         }
         Term::App(f, a) => mentions(f, members, mains) || mentions(a, members, mains),
+        Term::Proj(_, _, e) => mentions(e, members, mains),
     }
 }
 

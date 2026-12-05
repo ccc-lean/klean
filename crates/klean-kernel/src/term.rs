@@ -25,6 +25,9 @@ pub enum Term {
     Lam(Name, Rc<Term>, Rc<Term>),
     /// 应用 f a
     App(Rc<Term>, Rc<Term>),
+    /// 结构投影：结构名、字段序号、被投影的项。
+    /// 只对「单构造子、无索引」的归纳类型（结构）有意义。
+    Proj(Name, u32, Rc<Term>),
 }
 
 impl Term {
@@ -48,6 +51,10 @@ impl Term {
     }
     pub fn app(f: Term, a: Term) -> Term {
         Term::App(Rc::new(f), Rc::new(a))
+    }
+    /// 结构投影 s.field_i(e)
+    pub fn proj(n: &str, i: u32, e: Term) -> Term {
+        Term::Proj(Rc::from(n), i, Rc::new(e))
     }
     /// 非依赖函数类型 A → B。B 的自由变量需要上移一层。
     pub fn arrow(a: Term, b: Term) -> Term {
@@ -76,6 +83,7 @@ impl Term {
                 Rc::new(f.instantiate_levels(ps)),
                 Rc::new(a.instantiate_levels(ps)),
             ),
+            Term::Proj(n, i, e) => Term::Proj(n.clone(), *i, Rc::new(e.instantiate_levels(ps))),
         }
     }
 
@@ -89,6 +97,7 @@ impl Term {
                 a.max_level_param().max(b.max_level_param())
             }
             Term::App(f, a) => f.max_level_param().max(a.max_level_param()),
+            Term::Proj(_, _, e) => e.max_level_param(),
         }
     }
 }
@@ -100,6 +109,7 @@ pub fn contains_const(t: &Term, name: &str) -> bool {
         Term::Var(_) | Term::FVar(_) | Term::Sort(_) => false,
         Term::Pi(_, a, b) | Term::Lam(_, a, b) => contains_const(a, name) || contains_const(b, name),
         Term::App(f, a) => contains_const(f, name) || contains_const(a, name),
+        Term::Proj(_, _, e) => contains_const(e, name),
     }
 }
 
@@ -132,6 +142,7 @@ pub fn subst(t: &Term, s: &Term, k: u32) -> Term {
             Rc::new(subst(b, s, k + 1)),
         ),
         Term::App(f, a) => Term::App(Rc::new(subst(f, s, k)), Rc::new(subst(a, s, k))),
+        Term::Proj(n, i, e) => Term::Proj(n.clone(), *i, Rc::new(subst(e, s, k))),
     }
 }
 
@@ -151,6 +162,7 @@ fn shift(t: &Term, d: u32, cutoff: u32) -> Term {
             Rc::new(shift(b, d, cutoff + 1)),
         ),
         Term::App(f, a) => Term::App(Rc::new(shift(f, d, cutoff)), Rc::new(shift(a, d, cutoff))),
+        Term::Proj(n, i, e) => Term::Proj(n.clone(), *i, Rc::new(shift(e, d, cutoff))),
     }
 }
 
@@ -224,6 +236,29 @@ fn abs_go(t: &Term, ids: &[u32], d: u32) -> Term {
             Rc::new(abs_go(b, ids, d + 1)),
         ),
         Term::App(f, a) => Term::App(Rc::new(abs_go(f, ids, d)), Rc::new(abs_go(a, ids, d))),
+        Term::Proj(n, i, e) => Term::Proj(n.clone(), *i, Rc::new(abs_go(e, ids, d))),
+    }
+}
+
+/// 把自由变量 id 代换为 v（v 相对这些自由变量是封闭的，不需要移位）。
+pub fn subst_fvar(t: &Term, id: u32, v: &Term) -> Term {
+    match t {
+        Term::FVar(x) if *x == id => v.clone(),
+        Term::Var(_) | Term::FVar(_) | Term::Sort(_) | Term::Const(..) => t.clone(),
+        Term::Pi(n, a, b) => Term::Pi(
+            n.clone(),
+            Rc::new(subst_fvar(a, id, v)),
+            Rc::new(subst_fvar(b, id, v)),
+        ),
+        Term::Lam(n, a, b) => Term::Lam(
+            n.clone(),
+            Rc::new(subst_fvar(a, id, v)),
+            Rc::new(subst_fvar(b, id, v)),
+        ),
+        Term::App(f, a) => {
+            Term::App(Rc::new(subst_fvar(f, id, v)), Rc::new(subst_fvar(a, id, v)))
+        }
+        Term::Proj(n, i, e) => Term::Proj(n.clone(), *i, Rc::new(subst_fvar(e, id, v))),
     }
 }
 

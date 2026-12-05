@@ -23,6 +23,7 @@ use crate::ElabError;
 const KEYWORDS: &[&str] = &[
     "universe",
     "inductive",
+    "structure",
     "mutual",
     "end",
     "def",
@@ -128,6 +129,7 @@ impl Parser {
                     items.push(Item::Universe(names));
                 }
                 "inductive" => items.push(Item::Inductive(self.inductive()?)),
+                "structure" => items.push(Item::Structure(self.structure()?)),
                 "mutual" => {
                     self.bump();
                     let mut group = Vec::new();
@@ -177,6 +179,54 @@ impl Parser {
             params,
             result,
             ctors,
+        })
+    }
+
+    /// `structure Name params : Sort where x : A; y : B`
+    /// 欄位以 `;` 分隔（語法不感知換行）。
+    fn structure(&mut self) -> Result<StructDecl, ElabError> {
+        self.expect(Tok::Ident("structure".into()))?;
+        let name = self.expect_ident()?;
+        let mut params = Vec::new();
+        while matches!(self.peek(), Tok::LParen | Tok::LBrace) {
+            params.extend(self.binder_group()?);
+        }
+        self.expect(Tok::Colon)?;
+        let result = self.expr()?;
+        if self.peek_is_kw("where") {
+            self.bump();
+        }
+        let mut fields = Vec::new();
+        loop {
+            // 欄位：識別符 + `:`（下一個宣告會以關鍵字開頭，不會誤判）
+            if let (Tok::Ident(fname), Tok::Colon) = (self.peek().clone(), self.peek2().clone()) {
+                if is_keyword(&fname) {
+                    break;
+                }
+                self.bump();
+                self.bump();
+                let ty = self.expr()?;
+                fields.push(Binder {
+                    name: Some(fname),
+                    ty,
+                    implicit: false,
+                });
+                if *self.peek() == Tok::Semi {
+                    self.bump();
+                    continue;
+                }
+                break;
+            }
+            break;
+        }
+        if fields.is_empty() {
+            return self.err("結構至少需要一個欄位");
+        }
+        Ok(StructDecl {
+            name,
+            params,
+            result,
+            fields,
         })
     }
 
