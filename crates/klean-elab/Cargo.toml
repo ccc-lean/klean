@@ -1,0 +1,11 @@
+[package]
+name = "klean-elab"
+version = "0.1.0"
+edition = "2021"
+description = "klean 的表层语法与 elaborator（不可信，依赖可信核心）"
+
+[dependencies]
+klean-kernel = { path = "../klean-kernel" }
+
+[lints.rust]
+unsafe_code = "forbid"

@@ -2,7 +2,13 @@
 
 用 Rust 实现的可证明数学系统（predicative，独立于 Lean）。
 
-## 目前状态：嵌套与互递归归纳类型已实现（M4），公理白名单已实现
+## 目前状态：嵌套归纳类型（M4）、表层语法与 elaborator（M5）已实现
+
+`klean-elab`（不可信，依赖可信核心）：
+
+- `lexer.rs` / `parser.rs`：精简的表层语法，支援 `inductive`（含 `mutual`）、`def`、`axiom`、`universe`
+- `elab.rs`：名称解析、de Bruijn 转换、宇宙参数编号，最后经 `Env` 的公开介面加入
+- 解析器与 elaborator **不被** `klean-kernel` 依赖；它们只能产生会被核心重新检查的宣告
 
 `klean-kernel`（可信核心，无 unsafe、无外部依赖）：
 
@@ -60,6 +66,59 @@
 注意：白名单只保证"公理只能是被批准的陈述"，**不保证被批准的陈述本身是一致的**。
 批准哪些陈述是环境配置者的责任。核心不内建 `funext`、`propext`、`Quot`、`choice` 等公理。
 
+## 表层语法与 elaborator（`klean-elab`）
+
+`crates/klean-elab` 是**不可信**的：解析器与 elaborator 可能出错，但它们只能透过
+`Env::add_definition`、`Env::add_inductives`、`Env::add_axiom` 产生宣告，所有结果仍由
+`klean-kernel` 重新检查。`klean-kernel` 不依赖这个 crate。
+
+```text
+universe u
+
+inductive Nat : Sort 1 where
+  | zero : Nat
+  | succ : Nat -> Nat
+
+inductive List (α : Type u) : Type u where
+  | nil : List α
+  | cons : α -> List α -> List α
+
+inductive Tree : Sort 1 where
+  | node : List Tree -> Tree
+
+def Nat.add : Nat -> Nat -> Nat :=
+  λ (n : Nat) (m : Nat),
+    Nat.rec.{0} (λ (_ : Nat), Nat) m (λ (k : Nat) (ih : Nat), Nat.succ ih) n
+
+mutual
+  inductive Even : Sort 1 where
+    | zero : Even
+    | succ : Odd -> Even
+  inductive Odd : Sort 1 where
+    | succ : Even -> Odd
+end
+```
+
+语法要点：
+
+- 表达式：`Sort u`、`Type u`（= `Sort (u+1)`）、`Prop`（= `Sort 0`）、
+  `Π/∀ (x : A), B`、`λ (x : A), b`、应用、右结合箭头 `A -> B`（也可用 `→`）。
+  Lean 风格的 `(x : A) -> B` 也接受。
+- 常数可用 `Name.{u v}` 指定宇宙层级。
+- `inductive` 的构造子写不带前缀的名字，elaborator 补成 `類型.構造子`。
+- `mutual` 目前只接受一組 `inductive`，共享参数与宇宙。
+- 宇宙参数按「这個宣告实际用到的名字」重新编号，因此别处多宣告 `universe`
+  不会让 recursor 多出参数。
+- `def` 只是型别与值的配对，**没有** pattern matching；递回函数要自己写 recursor。
+- `axiom` 仍走白名单：elaborator 只呼叫 `Env::add_axiom`，不会自行批准。
+
+限制（尚未支持）：
+
+- 没有隐式参数、没有 metavariable 或型别推断的合一；`λ`/`Π` 的绑定子必须写型别。
+- 没有定义方程 / pattern matching 语法。
+- 未指定宇宙层级的常数会套用启发式预设（见 `elab.rs` 的 `default_levels`）；
+  必要时请明确写 `.{...}`。
+
 ## 差分测试（对照 Lean 4.14.0）
 
 `tests/differential/golden.txt` 是 Lean 4.14.0 导出的 recursor 类型与 ι 规则。
@@ -73,6 +132,11 @@
 覆盖的 recursor 还包括嵌套与互递归：`Tree.rec`、`Tree.rec_1`（`Tree` 含 `List Tree`）、
 `Rose.rec`、`Rose.rec_1`（带参数的嵌套）、`Even.rec`、`Odd.rec`（互递归）。
 共 11 个 recursor，与 Lean 逐行一致。
+
+`crates/klean-elab/tests/surface_differential.rs` 进一步**完全用表层语法**重建同一个环境
+（`Nat`、`Bool`、`Eq`、`Vec`、`FT`、`List`、`Tree`、`Rose`、互递归 `Even`/`Odd`），
+再序列化成相同格式与黄金档逐行比对。这同时验证解析、宇宙参数编号、名称解析、
+de Bruijn 转换与族生成。
 
 差分测试发现并修正的问题：klean 原本把动机的宇宙参数放在最后，而 Lean 放在第一位。
 这会改变 `X.rec.{...}` 的参数含义，因此已改为 Lean 的约定。
@@ -121,16 +185,21 @@ cargo test
 - `m3_differential.rs`：与 Lean 4.14.0 的 recursor 逐项比对（1）
 - `axioms.rs`：公理白名单、陈述一致性、依赖追踪（13）
 - `m4_nested.rs`：嵌套与互递归的计算（ι）与拒绝条件（10）
+- `surface.rs`（`klean-elab`）：表层语法的解析、计算、证明、拒绝与语法边界（19）
+- `surface_differential.rs`（`klean-elab`）：用表层语法重建环境并与 Lean 黄金档比对（1）
 
-共 75 个测试。
+共 95 个测试。
 
 变异测试：关闭正性检查、关闭 ι、关闭 η、恢复旧的宇宙顺序、删除归纳假设、
 去掉批准检查、去掉陈述一致性检查、去掉依赖传播、关闭嵌套发现、归纳假设指向错误的成员、
 去掉依赖字段的检查、去掉嵌套路径上的负性检查，都会有对应测试失败。
+elaborator 也做了变异：把 de Bruijn 索引方向弄反、把未指定层级的预设改成全 `0`、
+构造子不加类型名称前缀，分别会让表层测试与差分测试失败。
 
 ## 设计原则
 
 - 核心不使用 `unsafe`（`forbid`），不依赖外部 crate
-- 核心不依赖任何不可信 crate
+- 核心不依赖任何不可信 crate；解析器与 elaborator 在独立的 `klean-elab` 中
 - 只有通过检查的声明会进入环境，没有绕过检查的入口
+- 表层语法再怎么出错，也只能产生被核心重新检查（或拒绝）的宣告
 - FVar 只在生成器内部使用，类型推导遇到它会报错

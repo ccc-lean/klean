@@ -1,3 +1,3 @@
 [workspace]
 resolver = "2"
-members = ["crates/klean-kernel"]
+members = ["crates/klean-kernel", "crates/klean-elab"]

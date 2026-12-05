@@ -3,5 +3,12 @@
 version = 3
 
 [[package]]
+name = "klean-elab"
+version = "0.1.0"
+dependencies = [
+ "klean-kernel",
+]
+
+[[package]]
 name = "klean-kernel"
 version = "0.1.0"
