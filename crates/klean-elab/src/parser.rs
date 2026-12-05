@@ -28,6 +28,7 @@ const KEYWORDS: &[&str] = &[
     "def",
     "axiom",
     "where",
+    "let",
 ];
 
 fn is_keyword(s: &str) -> bool {
@@ -227,12 +228,14 @@ impl Parser {
         }
         self.expect(Tok::Colon)?;
         let ty = self.expr()?;
+        let implicit = close == Tok::RBrace;
         self.expect(close)?;
         Ok(names
             .into_iter()
             .map(|n| Binder {
                 name: if n == "_" { None } else { Some(n) },
                 ty: ty.clone(),
+                implicit,
             })
             .collect())
     }
@@ -254,6 +257,22 @@ impl Parser {
                 self.expect(Tok::Comma)?;
                 let body = self.expr()?;
                 Ok(SExpr::Pi(bs, Box::new(body)))
+            }
+            Tok::Ident(s) if s == "let" => {
+                self.bump();
+                let name = self.expect_ident()?;
+                self.expect(Tok::Colon)?;
+                let ty = self.expr()?;
+                self.expect(Tok::ColonEq)?;
+                let value = self.expr()?;
+                self.expect(Tok::Semi)?;
+                let body = self.expr()?;
+                Ok(SExpr::Let(
+                    name,
+                    Box::new(ty),
+                    Box::new(value),
+                    Box::new(body),
+                ))
             }
             // Lean 風格的 `(x : A) -> B`：把帶型別的括號視為匿名 Π。
             _ if self.binder_ahead() => {
@@ -333,6 +352,7 @@ impl Parser {
                 vec![Binder {
                     name: None,
                     ty: lhs,
+                    implicit: false,
                 }],
                 Box::new(rhs),
             ))
@@ -358,6 +378,7 @@ impl Parser {
         match self.peek() {
             Tok::Ident(s) => !is_keyword(s),
             Tok::LParen => !self.binder_ahead(),
+            Tok::At => true,
             _ => false,
         }
     }
@@ -400,6 +421,11 @@ impl Parser {
                         Ok(SExpr::Ident(name, levels))
                     }
                 }
+            }
+            Tok::At => {
+                self.bump();
+                let e = self.application()?;
+                Ok(SExpr::At(Box::new(e)))
             }
             Tok::LParen => {
                 self.bump();

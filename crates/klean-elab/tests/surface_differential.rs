@@ -77,7 +77,7 @@ inductive Bool : Sort 1 where
 
 universe u
 
-inductive Eq (α : Sort u) (a : α) : (b : α) -> Sort 0 where
+inductive Eq {α : Sort u} (a : α) : (b : α) -> Sort 0 where
   | refl : Eq α a a
 
 inductive Vec (α : Type u) : Nat -> Type u where

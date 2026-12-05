@@ -20,6 +20,8 @@ pub enum Tok {
     Lambda,
     Forall,
     Plus,
+    At,
+    Semi,
     Eof,
 }
 
@@ -41,6 +43,8 @@ impl Tok {
             Tok::Lambda => "`λ`".into(),
             Tok::Forall => "`Π`/`∀`".into(),
             Tok::Plus => "`+`".into(),
+            Tok::At => "`@`".into(),
+            Tok::Semi => "`;`".into(),
             Tok::Eof => "檔案結尾".into(),
         }
     }
@@ -137,6 +141,8 @@ pub fn lex(src: &str) -> Result<Vec<Tok>, ElabError> {
             '|' => Tok::Pipe,
             '.' => Tok::Dot,
             '+' => Tok::Plus,
+            '@' => Tok::At,
+            ';' => Tok::Semi,
             other => return Err(ElabError::Lex(format!("無法辨識的字元 `{other}`"))),
         };
         i += 1;

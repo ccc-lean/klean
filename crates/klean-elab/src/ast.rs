@@ -14,6 +14,8 @@ pub enum SLevel {
 pub struct Binder {
     pub name: Option<String>,
     pub ty: SExpr,
+    /// `{x : A}` 形式的隱式綁定子。
+    pub implicit: bool,
 }
 
 /// 表层项。
@@ -29,6 +31,10 @@ pub enum SExpr {
     Pi(Vec<Binder>, Box<SExpr>),
     /// `λ (x : A) (y : B), b`
     Lam(Vec<Binder>, Box<SExpr>),
+    /// `@f a`：關閉這一層應用的隱式參數插入。
+    At(Box<SExpr>),
+    /// `let x : A := v; body`
+    Let(String, Box<SExpr>, Box<SExpr>, Box<SExpr>),
 }
 
 /// 一个表层程式：一串项目。

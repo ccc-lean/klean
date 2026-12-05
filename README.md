@@ -2,12 +2,14 @@
 
 用 Rust 实现的可证明数学系统（predicative，独立于 Lean）。
 
-## 目前状态：嵌套归纳类型（M4）、表层语法（M5）、标准公理（M6）、商类型（M7）已实现
+## 目前状态：嵌套归纳类型（M4）、表层语法（M5）、标准公理（M6）、商类型（M7）、隐式参数与 metavariable（M8）已实现
 
 `klean-elab`（不可信，依赖可信核心）：
 
-- `lexer.rs` / `parser.rs`：精简的表层语法，支援 `inductive`（含 `mutual`）、`def`、`axiom`、`universe`
+- `lexer.rs` / `parser.rs`：精简的表层语法，支援 `inductive`（含 `mutual`）、`def`、`axiom`、`universe`、`@`、`let`
 - `elab.rs`：名称解析、de Bruijn 转换、宇宙参数编号，最后经 `Env` 的公开介面加入
+- `elab.rs`：隐式参数自动插入与求解（metavariable + 简单合一），`@` 关闭隐式，
+  `_` 从期望型别求解，无法求解时报错而不是 panic
 - 解析器与 elaborator **不被** `klean-kernel` 依赖；它们只能产生会被核心重新检查的宣告
 
 `klean-kernel`（可信核心，无 unsafe、无外部依赖）：
@@ -112,6 +114,11 @@ inductive List (α : Type u) : Type u where
   | nil : List α
   | cons : α -> List α -> List α
 
+-- M8：隐式参数自动插入与求解
+def id {A : Sort u} (x : A) : A := x
+
+def one : Nat := Nat.succ (id Nat.zero)
+
 inductive Tree : Sort 1 where
   | node : List Tree -> Tree
 
@@ -200,6 +207,8 @@ de Bruijn 转换与族生成。
 - 命题的 Prop 区分（predicative 下不需要）
 - proof irrelevance 与独立 `Prop`（目前仍采 predicative `Sort 0`）
 - `Quot` 的 ι 计算规则（M7 只提供无计算的白名单公理）
+- 宇宙层级的推断（省略 `.{...}` 时仍用启发式预设，未由合一决定）
+- token 位置（span）与行列 diagnostic；基本 coercion
 - 结构（structure）的 η 规则（目前只有函数 η）
 - 归纳类型的 Σ 类型等内建结构（它们目前也走同一套通用机制，尚未实例化）
 
@@ -216,11 +225,12 @@ cargo test
 - `axioms.rs`：公理白名单、陈述一致性、依赖追踪（13）
 - `m4_nested.rs`：嵌套与互递归的计算（ι）与拒绝条件（10）
 - `surface.rs`（`klean-elab`）：表层语法的解析、计算、证明、拒绝与语法边界（19）
-- `surface_differential.rs`（`klean-elab`）：用表层语法重建环境并与 Lean 黄金档比对（1）
+- `implicit.rs`（`klean-elab`）：隐式参数、`_`、`@`、`let` 的求解与拒绝（16）
+- `surface_differential.rs`（`klean-elab`）：用表层语法（含隐式参数）重建环境并与 Lean 黄金档比对（1）
 - `axioms.rs`（`klean-std`）：标准公理白名单、错误陈述、表层重宣告与依赖追踪（7）
 - `quot.rs`（`klean-std`）：`Quot` 白名单、精确依赖、层级元数、端到端使用与「无 ι」检查（7）
 
-共 109 个测试（`cargo test` 另含 1 个被忽略的 doctest）。
+共 125 个测试，另含 1 个 doctest（`cargo test` 全部通过）。
 
 变异测试：关闭正性检查、关闭 ι、关闭 η、恢复旧的宇宙顺序、删除归纳假设、
 去掉批准检查、去掉陈述一致性检查、去掉依赖传播、关闭嵌套发现、归纳假设指向错误的成员、
