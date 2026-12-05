@@ -2,7 +2,7 @@
 
 用 Rust 实现的可证明数学系统（predicative，独立于 Lean）。
 
-## 目前状态：嵌套归纳类型（M4）、表层语法（M5）、标准公理（M6）已实现
+## 目前状态：嵌套归纳类型（M4）、表层语法（M5）、标准公理（M6）、商类型（M7）已实现
 
 `klean-elab`（不可信，依赖可信核心）：
 
@@ -65,7 +65,7 @@
 
 注意：白名单只保证"公理只能是被批准的陈述"，**不保证被批准的陈述本身是一致的**。
 批准哪些陈述是环境配置者的责任。核心不内建 `funext`、`propext`、`Quot`、`choice` 等公理；
-其中 `funext`、`propext`、`choice` 由 `klean-std` 以白名单方式提供（见下节），是否启用由配置者决定。
+其中 `funext`、`propext`、`choice`、`Quot` 由 `klean-std` 以白名单方式提供（见下两节），是否启用由配置者决定。
 
 ## 标准公理（`klean-std`，M6）
 
@@ -79,6 +79,21 @@
 `axioms.rs` 里的陈述必须当成人工审阅过的可信配置；`klean-std` 本身仍不可信，
 所有宣告仍由核心重新检查。表层程式可以在安装后直接引用这些常数，也可以用 `axiom`
 重新宣告同一陈述（核心会要求定义等值）。
+
+## 商类型（`klean-std::quot`，M7）
+
+`Quot` 依 ADR 0002 以**白名单公理**提供，加入核心归约规则：
+
+- `quot::install`：依序批准并加入 `Quot`、`Quot.mk`、`Quot.sound`、`Quot.lift`、`Quot.ind`
+- 关系 `r : α -> α -> Sort w`，商 `Quot α r : Sort (max u w)`
+- `Quot.lift` 与 `Quot.ind` 可消去到任意 `Sort v`
+
+限制：**没有 ι 计算规则**。`Quot.lift f h (Quot.mk r a)` 不会自动化为 `f a`，
+`rfl` 无法直接证明两者相等。这是「先求健全、再求计算」的保守选择；若日后需要，
+可依 ADR 0002 重新评估核心原语方案。
+
+`doc/adr/0002-quot.md` 记录选项、风险与实作结果。`crates/klean-std/tests/quot.rs`
+包含端到端例子（对 `Bool` 取商、`lift`、`ind`）与「不具计算规则」的检查。
 
 ## 表层语法与 elaborator（`klean-elab`）
 
@@ -183,7 +198,8 @@ de Bruijn 转换与族生成。
 - Lean 中更一般的嵌套形式（如嵌套出现在索引中，或参数依赖于字段）
 - 族中各类型的参数必须相同（Lean 的互递归同样要求）
 - 命题的 Prop 区分（predicative 下不需要）
-- `Quot` 与 proof irrelevance（规划于 M7）；`funext`、`propext`、`choice` 已由 `klean-std` 提供
+- proof irrelevance 与独立 `Prop`（目前仍采 predicative `Sort 0`）
+- `Quot` 的 ι 计算规则（M7 只提供无计算的白名单公理）
 - 结构（structure）的 η 规则（目前只有函数 η）
 - 归纳类型的 Σ 类型等内建结构（它们目前也走同一套通用机制，尚未实例化）
 
@@ -202,8 +218,9 @@ cargo test
 - `surface.rs`（`klean-elab`）：表层语法的解析、计算、证明、拒绝与语法边界（19）
 - `surface_differential.rs`（`klean-elab`）：用表层语法重建环境并与 Lean 黄金档比对（1）
 - `axioms.rs`（`klean-std`）：标准公理白名单、错误陈述、表层重宣告与依赖追踪（7）
+- `quot.rs`（`klean-std`）：`Quot` 白名单、精确依赖、层级元数、端到端使用与「无 ι」检查（7）
 
-共 102 个测试（`cargo test` 另含 1 个被忽略的 doctest）。
+共 109 个测试（`cargo test` 另含 1 个被忽略的 doctest）。
 
 变异测试：关闭正性检查、关闭 ι、关闭 η、恢复旧的宇宙顺序、删除归纳假设、
 去掉批准检查、去掉陈述一致性检查、去掉依赖传播、关闭嵌套发现、归纳假设指向错误的成员、

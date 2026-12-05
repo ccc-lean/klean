@@ -4,8 +4,12 @@ use klean_elab::{ElabError, Elaborator};
 use klean_kernel::env::Env;
 
 /// 前奏的原始碼。所有宣告都會由 kernel 重新檢查。
+///
+/// `universe u v w` 先固定宇宙參數的順序，讓後續標準陳述（尤其是 `Quot`）
+/// 在同一個 `Elaborator` 下有一致的參數編號。多宣告而沒用到的參數不會進入
+/// 任何宣告的 `num_levels`。
 pub const SOURCE: &str = r#"
-universe u
+universe u v w
 
 inductive Nat : Sort 0 where
   | zero : Nat
