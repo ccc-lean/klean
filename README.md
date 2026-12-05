@@ -2,7 +2,7 @@
 
 用 Rust 实现的可证明数学系统（predicative，独立于 Lean）。
 
-## 目前状态：嵌套归纳类型（M4）、表层语法与 elaborator（M5）已实现
+## 目前状态：嵌套归纳类型（M4）、表层语法（M5）、标准公理（M6）已实现
 
 `klean-elab`（不可信，依赖可信核心）：
 
@@ -64,7 +64,21 @@
 因此审计一个定理时，可以确认它只依赖预期的公理。
 
 注意：白名单只保证"公理只能是被批准的陈述"，**不保证被批准的陈述本身是一致的**。
-批准哪些陈述是环境配置者的责任。核心不内建 `funext`、`propext`、`Quot`、`choice` 等公理。
+批准哪些陈述是环境配置者的责任。核心不内建 `funext`、`propext`、`Quot`、`choice` 等公理；
+其中 `funext`、`propext`、`choice` 由 `klean-std` 以白名单方式提供（见下节），是否启用由配置者决定。
+
+## 标准公理（`klean-std`，M6）
+
+`crates/klean-std` 提供最小前奏与三条标准公理，示范「可信配置 + 表层使用」的流程：
+
+- `prelude::install`：定义 `Nat`、`Bool`、`Eq`、`Nonempty`、`And`、`Iff`
+- `axioms::approve`：只登记白名单，不加入环境
+- `axioms::install`：批准并加入 `funext`、`propext`（只对 `Sort 0`）、`choice`
+- `axioms::axiom_dependencies`：回报名单中各公理自身记录的依赖
+
+`axioms.rs` 里的陈述必须当成人工审阅过的可信配置；`klean-std` 本身仍不可信，
+所有宣告仍由核心重新检查。表层程式可以在安装后直接引用这些常数，也可以用 `axiom`
+重新宣告同一陈述（核心会要求定义等值）。
 
 ## 表层语法与 elaborator（`klean-elab`）
 
@@ -169,7 +183,7 @@ de Bruijn 转换与族生成。
 - Lean 中更一般的嵌套形式（如嵌套出现在索引中，或参数依赖于字段）
 - 族中各类型的参数必须相同（Lean 的互递归同样要求）
 - 命题的 Prop 区分（predicative 下不需要）
-- 标准公理（`funext`、`propext`、`Quot`、`choice`）的内建陈述
+- `Quot` 与 proof irrelevance（规划于 M7）；`funext`、`propext`、`choice` 已由 `klean-std` 提供
 - 结构（structure）的 η 规则（目前只有函数 η）
 - 归纳类型的 Σ 类型等内建结构（它们目前也走同一套通用机制，尚未实例化）
 
@@ -187,8 +201,9 @@ cargo test
 - `m4_nested.rs`：嵌套与互递归的计算（ι）与拒绝条件（10）
 - `surface.rs`（`klean-elab`）：表层语法的解析、计算、证明、拒绝与语法边界（19）
 - `surface_differential.rs`（`klean-elab`）：用表层语法重建环境并与 Lean 黄金档比对（1）
+- `axioms.rs`（`klean-std`）：标准公理白名单、错误陈述、表层重宣告与依赖追踪（7）
 
-共 95 个测试。
+共 102 个测试（`cargo test` 另含 1 个被忽略的 doctest）。
 
 变异测试：关闭正性检查、关闭 ι、关闭 η、恢复旧的宇宙顺序、删除归纳假设、
 去掉批准检查、去掉陈述一致性检查、去掉依赖传播、关闭嵌套发现、归纳假设指向错误的成员、

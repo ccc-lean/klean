@@ -18,7 +18,7 @@ use klean_kernel::level::Level;
 use klean_kernel::term::{mk_app, Name, Term};
 
 use crate::ast::*;
-use crate::parser::parse;
+use crate::parser::{parse, parse_expr};
 use crate::ElabError;
 
 pub struct Elaborator {
@@ -47,6 +47,26 @@ impl Elaborator {
             self.item(env, item)?;
         }
         Ok(())
+    }
+
+    /// 把單一型別運算式編譯成核心項，回傳 `(term, 用到的宇宙參數個數)`。
+    ///
+    /// 這是給「可信配置」用的：例如標準公理在 `approve_axiom` 之前需要先取得
+    /// 陳述本身。elaborator 仍不可信，因此呼叫端應把這裡的輸入當成人類審閱過的
+    /// 陳述，而不是任意使用者輸入。
+    pub fn elaborate_type(&mut self, env: &Env, src: &str) -> Result<(Term, u32), ElabError> {
+        let e = parse_expr(src)?;
+        let mut used = Vec::new();
+        collect_expr_levels(&e, &mut used);
+        let (k, lmap) = self.levels_from_used(used);
+        let ctx = ElabCtx {
+            env,
+            k,
+            lmap: &lmap,
+            group: &[],
+        };
+        let t = ctx.expr(&e, &[])?;
+        Ok((t, k))
     }
 
     fn item(&mut self, env: &mut Env, item: Item) -> Result<(), ElabError> {

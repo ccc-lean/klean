@@ -4,8 +4,8 @@
 隨實作與研究結果調整。每次調整請更新「版本總覽」與相關里程碑的驗收標準。
 
 - 最後更新：2026-12-05
-- 現況：里程碑 M1–M5 已完成（可信核心、歸納類型、差分測試、巢狀與互遞迴、表層語法）。
-- 目前版本：`v0.5.0`（對應 M5）。
+- 現況：里程碑 M1–M6 已完成（可信核心、歸納類型、差分測試、巢狀與互遞迴、表層語法、標準公理）。
+- 目前版本：`v0.6.0`（對應 M6）。
 - 主要文件：`README.md`。本文件只談「接下來做什麼」與「怎麼判斷做完」。
 
 ---
@@ -35,8 +35,8 @@
 | M3 | `v0.3.0` | 與 Lean 4.14.0 的 recursor 差分測試 | ✅ 完成 |
 | M4 | `v0.4.0` | 互遞迴與巢狀歸納類型 | ✅ 完成 |
 | M5 | `v0.5.0` | 表層語法與 elaborator（`klean-elab`） | ✅ 完成 |
-| M6 | `v0.6.0` | 標準公理：`funext`、`propext`、`choice` | 下一個 |
-| M7 | `v0.7.0` | 商類型（`Quot`）與 proof irrelevance 決策 | 規劃中 |
+| M6 | `v0.6.0` | 標準公理：`funext`、`propext`、`choice` | ✅ 完成 |
+| M7 | `v0.7.0` | 商類型（`Quot`）與 proof irrelevance 決策 | 下一個 |
 | M8 | `v0.8.0` | Elaborator 進階：隱式參數、metavariable、合一 | 規劃中 |
 | M9 | `v0.9.0` | 結構、投影、結構 η | 規劃中 |
 | M10 | `v0.10.0` | 遞迴定義與終止檢查 | 規劃中 |
@@ -105,16 +105,25 @@
 
 **驗收標準。**
 
-- [ ] `funext`、`propext`、`choice` 三條陳述都能被核心接受。
-- [ ] 每條都有「未批准被拒」「錯誤陳述被拒」「正確使用成功」三類測試。
-- [ ] `axioms_of` 對使用到它們的定理回報正確集合。
-- [ ] README 說明「批准哪些陳述是環境配置者的責任」。
-- [ ] 全套測試維持綠色，且沒有新增警告。
+- [x] `funext`、`propext`、`choice` 三條陳述都能被核心接受。
+- [x] 每條都有「未批准被拒」「錯誤陳述被拒」「正確使用成功」三類測試。
+- [x] `axioms_of` 對使用到它們的定理回報正確集合。
+- [x] README 說明「批准哪些陳述是環境配置者的責任」。
+- [x] 全套測試維持綠色，且沒有新增警告。
+
+**實作結果（v0.6.0）。**
+
+- 新增 `crates/klean-std` 雛形：`prelude` 提供 `Nat`、`Bool`、`Eq`、`Nonempty`、`And`、`Iff`；
+  `axioms` 提供 `STANDARD`、`approve`、`install`、`axiom_dependencies`。
+- `klean-elab` 新增 `parse_expr` 與 `Elaborator::elaborate_type`，供可信配置在批准前取得陳述。
+- `propext` 保守地只做 `Sort 0`；`funext` 在 `max u v`；`choice` 依賴 `Nonempty`。
+- 新增 7 個測試（`klean-std/tests/axioms.rs`），涵蓋白名單、錯誤陳述、表層重新宣告與依賴追蹤。
+- 未與 Lean 做自動化 `#print axioms` 差分；目前以人工審閱的陳述與測試代替，留待 M12 擴大。
 
 **風險／替代方案。**
 
 - 若 `propext` 在無 Prop 的系統中語意不理想，先只做 `funext` 與 `choice`，把 `propext`
-  移到 M7 的 Prop 決策之後。
+  移到 M7 的 Prop 決策之後。此風險已記錄於 `doc/adr/0001-prop.md`。
 
 ---
 
@@ -269,7 +278,7 @@ tactic 框架，不追求 `simp` 的完整能力。
 
 **範圍。**
 
-- 用表層語法建立 `crates/klean-std`（不可信，僅提供陳述與已檢查的證明）。
+- 擴充 M6 建立的 `crates/klean-std`（不可信，僅提供陳述與已檢查的證明）。
 - 基本型別：`Nat`、`Bool`、`List`、`Option`、`Prod`、`Sum`、`Eq`、`Order`、`Decidable`。
 - 基本 lemma：加乘性質、`List.map` 的 functor 定律、`Eq` 的基本引理。
 - 大規模差分：從 Lean 匯出更多內建型別的 recursor（例如 `Array`、`Fin`、`Subtype`，
@@ -360,11 +369,12 @@ tactic 框架，不追求 `simp` 的完整能力。
 
 建議的下一個工作週期：
 
-- [ ] 完成 M6：`funext`、`propext`、`choice` 的陳述與測試。
-- [ ] 為 `Quot` 寫 ADR（M7 的前置）。
-- [ ] 在 `doc/adr/` 建立 `0001-prop.md`、`0002-quot.md` 草稿。
+- [x] 完成 M6：`funext`、`propext`、`choice` 的陳述與測試。
+- [x] 為 `Quot` 寫 ADR（M7 的前置）。
+- [x] 在 `doc/adr/` 建立 `0001-prop.md`、`0002-quot.md` 草稿。
 - [ ] 整理 M5 的 diagnostic：為 lexer/parser 加上位置（span），讓語法錯誤能指出行列。
-- [ ] 把 M5 的限制寫進 README 的「尚未支援」。
+  （延後至 M8，與 elaborator 的錯誤訊息一起處理。）
+- [x] 把 M5 的限制寫進 README 的「尚未支援」。
 
 ---
 

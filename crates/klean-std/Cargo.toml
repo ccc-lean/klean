@@ -1,0 +1,12 @@
+[package]
+name = "klean-std"
+version = "0.1.0"
+edition = "2021"
+description = "klean 的標準前奏與標準公理（不可信，陳述經人工審閱）"
+
+[dependencies]
+klean-kernel = { path = "../klean-kernel" }
+klean-elab = { path = "../klean-elab" }
+
+[lints.rust]
+unsafe_code = "forbid"

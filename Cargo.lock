@@ -12,3 +12,11 @@ dependencies = [
 [[package]]
 name = "klean-kernel"
 version = "0.1.0"
+
+[[package]]
+name = "klean-std"
+version = "0.1.0"
+dependencies = [
+ "klean-elab",
+ "klean-kernel",
+]

@@ -40,6 +40,17 @@ pub fn parse(src: &str) -> Result<Program, ElabError> {
     p.program()
 }
 
+/// 解析單一運算式（型別或值），必須正好消耗完整份輸入。
+pub fn parse_expr(src: &str) -> Result<SExpr, ElabError> {
+    let toks = lex(src)?;
+    let mut p = Parser { toks, pos: 0 };
+    let e = p.expr()?;
+    if *p.peek() != Tok::Eof {
+        return p.err("運算式之後有多餘的 token");
+    }
+    Ok(e)
+}
+
 struct Parser {
     toks: Vec<Tok>,
     pos: usize,
