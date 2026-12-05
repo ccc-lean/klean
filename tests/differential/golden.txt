@@ -1,0 +1,50 @@
+REC Nat.rec
+params 0 indices 0 motives 1 minors 2
+type (Π (Π (Nat) (Sort M)) (Π (#0 (Nat.zero)) (Π (Π (Nat) (Π (#2 #0) (#3 ((Nat.succ) #1)))) (Π (Nat) (#3 #0)))))
+rule Nat.zero 0 (λ (Π (Nat) (Sort M)) (λ (#0 (Nat.zero)) (λ (Π (Nat) (Π (#2 #0) (#3 ((Nat.succ) #1)))) #1)))
+rule Nat.succ 1 (λ (Π (Nat) (Sort M)) (λ (#0 (Nat.zero)) (λ (Π (Nat) (Π (#2 #0) (#3 ((Nat.succ) #1)))) (λ (Nat) ((#1 #0) (((((Nat.rec M) #3) #2) #1) #0))))))
+REC Bool.rec
+params 0 indices 0 motives 1 minors 2
+type (Π (Π (Bool) (Sort M)) (Π (#0 (Bool.false)) (Π (#1 (Bool.true)) (Π (Bool) (#3 #0)))))
+rule Bool.false 0 (λ (Π (Bool) (Sort M)) (λ (#0 (Bool.false)) (λ (#1 (Bool.true)) #1)))
+rule Bool.true 0 (λ (Π (Bool) (Sort M)) (λ (#0 (Bool.false)) (λ (#1 (Bool.true)) #0)))
+REC Eq.rec
+params 2 indices 1 motives 1 minors 1
+type (Π (Sort P0) (Π #0 (Π (Π #1 (Π ((((Eq P0) #2) #1) #0) (Sort M))) (Π ((#0 #1) (((Eq.refl P0) #2) #1)) (Π #3 (Π ((((Eq P0) #4) #3) #0) ((#3 #1) #0)))))))
+rule Eq.refl 0 (λ (Sort P0) (λ #0 (λ (Π #1 (Π ((((Eq P0) #2) #1) #0) (Sort M))) (λ ((#0 #1) (((Eq.refl P0) #2) #1)) #0))))
+REC Vec.rec
+params 1 indices 1 motives 1 minors 2
+type (Π (Sort (S P0)) (Π (Π (Nat) (Π (((Vec P0) #1) #0) (Sort M))) (Π ((#0 (Nat.zero)) ((Vec.nil P0) #1)) (Π (Π (Nat) (Π #3 (Π (((Vec P0) #4) #1) (Π ((#4 #2) #0) ((#5 ((Nat.succ) #3)) (((((Vec.cons P0) #6) #3) #2) #1)))))) (Π (Nat) (Π (((Vec P0) #4) #0) ((#4 #1) #0)))))))
+rule Vec.nil 0 (λ (Sort (S P0)) (λ (Π (Nat) (Π (((Vec P0) #1) #0) (Sort M))) (λ ((#0 (Nat.zero)) ((Vec.nil P0) #1)) (λ (Π (Nat) (Π #3 (Π (((Vec P0) #4) #1) (Π ((#4 #2) #0) ((#5 ((Nat.succ) #3)) (((((Vec.cons P0) #6) #3) #2) #1)))))) #1))))
+rule Vec.cons 3 (λ (Sort (S P0)) (λ (Π (Nat) (Π (((Vec P0) #1) #0) (Sort M))) (λ ((#0 (Nat.zero)) ((Vec.nil P0) #1)) (λ (Π (Nat) (Π #3 (Π (((Vec P0) #4) #1) (Π ((#4 #2) #0) ((#5 ((Nat.succ) #3)) (((((Vec.cons P0) #6) #3) #2) #1)))))) (λ (Nat) (λ #4 (λ (((Vec P0) #5) #1) ((((#3 #2) #1) #0) (((((((Vec.rec M P0) #6) #5) #4) #3) #2) #0)))))))))
+REC Tree.rec
+params 0 indices 0 motives 2 minors 3
+type (Π (Π (Tree) (Sort M)) (Π (Π ((List 0) (Tree)) (Sort M)) (Π (Π ((List 0) (Tree)) (Π (#1 #0) (#3 ((Tree.node) #1)))) (Π (#1 ((List.nil 0) (Tree))) (Π (Π (Tree) (Π ((List 0) (Tree)) (Π (#5 #1) (Π (#5 #1) (#6 ((((List.cons 0) (Tree)) #3) #2)))))) (Π (Tree) (#5 #0)))))))
+rule Tree.node 1 (λ (Π (Tree) (Sort M)) (λ (Π ((List 0) (Tree)) (Sort M)) (λ (Π ((List 0) (Tree)) (Π (#1 #0) (#3 ((Tree.node) #1)))) (λ (#1 ((List.nil 0) (Tree))) (λ (Π (Tree) (Π ((List 0) (Tree)) (Π (#5 #1) (Π (#5 #1) (#6 ((((List.cons 0) (Tree)) #3) #2)))))) (λ ((List 0) (Tree)) ((#3 #0) (((((((Tree.rec_1 M) #5) #4) #3) #2) #1) #0))))))))
+REC Tree.rec_1
+params 0 indices 0 motives 2 minors 3
+type (Π (Π (Tree) (Sort M)) (Π (Π ((List 0) (Tree)) (Sort M)) (Π (Π ((List 0) (Tree)) (Π (#1 #0) (#3 ((Tree.node) #1)))) (Π (#1 ((List.nil 0) (Tree))) (Π (Π (Tree) (Π ((List 0) (Tree)) (Π (#5 #1) (Π (#5 #1) (#6 ((((List.cons 0) (Tree)) #3) #2)))))) (Π ((List 0) (Tree)) (#4 #0)))))))
+rule List.nil 0 (λ (Π (Tree) (Sort M)) (λ (Π ((List 0) (Tree)) (Sort M)) (λ (Π ((List 0) (Tree)) (Π (#1 #0) (#3 ((Tree.node) #1)))) (λ (#1 ((List.nil 0) (Tree))) (λ (Π (Tree) (Π ((List 0) (Tree)) (Π (#5 #1) (Π (#5 #1) (#6 ((((List.cons 0) (Tree)) #3) #2)))))) #1)))))
+rule List.cons 2 (λ (Π (Tree) (Sort M)) (λ (Π ((List 0) (Tree)) (Sort M)) (λ (Π ((List 0) (Tree)) (Π (#1 #0) (#3 ((Tree.node) #1)))) (λ (#1 ((List.nil 0) (Tree))) (λ (Π (Tree) (Π ((List 0) (Tree)) (Π (#5 #1) (Π (#5 #1) (#6 ((((List.cons 0) (Tree)) #3) #2)))))) (λ (Tree) (λ ((List 0) (Tree)) ((((#2 #1) #0) (((((((Tree.rec M) #6) #5) #4) #3) #2) #1)) (((((((Tree.rec_1 M) #6) #5) #4) #3) #2) #0)))))))))
+REC Rose.rec
+params 1 indices 0 motives 2 minors 3
+type (Π (Sort (S P0)) (Π (Π ((Rose P0) #0) (Sort M)) (Π (Π ((List P0) ((Rose P0) #1)) (Sort M)) (Π (Π #2 (Π ((List P0) ((Rose P0) #3)) (Π (#2 #0) (#4 ((((Rose.node P0) #5) #2) #1))))) (Π (#1 ((List.nil P0) ((Rose P0) #3))) (Π (Π ((Rose P0) #4) (Π ((List P0) ((Rose P0) #5)) (Π (#5 #1) (Π (#5 #1) (#6 ((((List.cons P0) ((Rose P0) #8)) #3) #2)))))) (Π ((Rose P0) #5) (#5 #0))))))))
+rule Rose.node 2 (λ (Sort (S P0)) (λ (Π ((Rose P0) #0) (Sort M)) (λ (Π ((List P0) ((Rose P0) #1)) (Sort M)) (λ (Π #2 (Π ((List P0) ((Rose P0) #3)) (Π (#2 #0) (#4 ((((Rose.node P0) #5) #2) #1))))) (λ (#1 ((List.nil P0) ((Rose P0) #3))) (λ (Π ((Rose P0) #4) (Π ((List P0) ((Rose P0) #5)) (Π (#5 #1) (Π (#5 #1) (#6 ((((List.cons P0) ((Rose P0) #8)) #3) #2)))))) (λ #5 (λ ((List P0) ((Rose P0) #6)) (((#4 #1) #0) ((((((((Rose.rec_1 M P0) #7) #6) #5) #4) #3) #2) #0))))))))))
+REC Rose.rec_1
+params 1 indices 0 motives 2 minors 3
+type (Π (Sort (S P0)) (Π (Π ((Rose P0) #0) (Sort M)) (Π (Π ((List P0) ((Rose P0) #1)) (Sort M)) (Π (Π #2 (Π ((List P0) ((Rose P0) #3)) (Π (#2 #0) (#4 ((((Rose.node P0) #5) #2) #1))))) (Π (#1 ((List.nil P0) ((Rose P0) #3))) (Π (Π ((Rose P0) #4) (Π ((List P0) ((Rose P0) #5)) (Π (#5 #1) (Π (#5 #1) (#6 ((((List.cons P0) ((Rose P0) #8)) #3) #2)))))) (Π ((List P0) ((Rose P0) #5)) (#4 #0))))))))
+rule List.nil 0 (λ (Sort (S P0)) (λ (Π ((Rose P0) #0) (Sort M)) (λ (Π ((List P0) ((Rose P0) #1)) (Sort M)) (λ (Π #2 (Π ((List P0) ((Rose P0) #3)) (Π (#2 #0) (#4 ((((Rose.node P0) #5) #2) #1))))) (λ (#1 ((List.nil P0) ((Rose P0) #3))) (λ (Π ((Rose P0) #4) (Π ((List P0) ((Rose P0) #5)) (Π (#5 #1) (Π (#5 #1) (#6 ((((List.cons P0) ((Rose P0) #8)) #3) #2)))))) #1))))))
+rule List.cons 2 (λ (Sort (S P0)) (λ (Π ((Rose P0) #0) (Sort M)) (λ (Π ((List P0) ((Rose P0) #1)) (Sort M)) (λ (Π #2 (Π ((List P0) ((Rose P0) #3)) (Π (#2 #0) (#4 ((((Rose.node P0) #5) #2) #1))))) (λ (#1 ((List.nil P0) ((Rose P0) #3))) (λ (Π ((Rose P0) #4) (Π ((List P0) ((Rose P0) #5)) (Π (#5 #1) (Π (#5 #1) (#6 ((((List.cons P0) ((Rose P0) #8)) #3) #2)))))) (λ ((Rose P0) #5) (λ ((List P0) ((Rose P0) #6)) ((((#2 #1) #0) ((((((((Rose.rec M P0) #7) #6) #5) #4) #3) #2) #1)) ((((((((Rose.rec_1 M P0) #7) #6) #5) #4) #3) #2) #0))))))))))
+REC Even.rec
+params 0 indices 0 motives 2 minors 3
+type (Π (Π (Even) (Sort M)) (Π (Π (Odd) (Sort M)) (Π (#1 (Even.zero)) (Π (Π (Odd) (Π (#2 #0) (#4 ((Even.succ) #1)))) (Π (Π (Even) (Π (#4 #0) (#4 ((Odd.succ) #1)))) (Π (Even) (#5 #0)))))))
+rule Even.zero 0 (λ (Π (Even) (Sort M)) (λ (Π (Odd) (Sort M)) (λ (#1 (Even.zero)) (λ (Π (Odd) (Π (#2 #0) (#4 ((Even.succ) #1)))) (λ (Π (Even) (Π (#4 #0) (#4 ((Odd.succ) #1)))) #2)))))
+rule Even.succ 1 (λ (Π (Even) (Sort M)) (λ (Π (Odd) (Sort M)) (λ (#1 (Even.zero)) (λ (Π (Odd) (Π (#2 #0) (#4 ((Even.succ) #1)))) (λ (Π (Even) (Π (#4 #0) (#4 ((Odd.succ) #1)))) (λ (Odd) ((#2 #0) (((((((Odd.rec M) #5) #4) #3) #2) #1) #0))))))))
+REC Odd.rec
+params 0 indices 0 motives 2 minors 3
+type (Π (Π (Even) (Sort M)) (Π (Π (Odd) (Sort M)) (Π (#1 (Even.zero)) (Π (Π (Odd) (Π (#2 #0) (#4 ((Even.succ) #1)))) (Π (Π (Even) (Π (#4 #0) (#4 ((Odd.succ) #1)))) (Π (Odd) (#4 #0)))))))
+rule Odd.succ 1 (λ (Π (Even) (Sort M)) (λ (Π (Odd) (Sort M)) (λ (#1 (Even.zero)) (λ (Π (Odd) (Π (#2 #0) (#4 ((Even.succ) #1)))) (λ (Π (Even) (Π (#4 #0) (#4 ((Odd.succ) #1)))) (λ (Even) ((#1 #0) (((((((Even.rec M) #5) #4) #3) #2) #1) #0))))))))
+REC FT.rec
+params 0 indices 0 motives 1 minors 1
+type (Π (Π (FT) (Sort M)) (Π (Π (Π (Nat) (FT)) (Π (Π (Nat) (#2 (#1 #0))) (#2 ((FT.node) #1)))) (Π (FT) (#2 #0))))
+rule FT.node 1 (λ (Π (FT) (Sort M)) (λ (Π (Π (Nat) (FT)) (Π (Π (Nat) (#2 (#1 #0))) (#2 ((FT.node) #1)))) (λ (Π (Nat) (FT)) ((#1 #0) (λ (Nat) ((((FT.rec M) #3) #2) (#1 #0)))))))
